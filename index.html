@@ -29,12 +29,16 @@ label.chk{display:flex;align-items:flex-start;gap:8px;margin:7px 0;color:#31454d
 @media (max-width: 860px){main{grid-template-columns:1fr;grid-template-rows:minmax(0,42%) minmax(0,58%)} aside{min-height:0;border-right:none;border-bottom:1px solid #dce3e6} #mapWrap{min-height:0} header h1{font-size:16px} header small{font-size:10px} #legend{max-height:160px}}
 
 [hidden]{display:none!important} html,body{overflow:hidden} main{position:relative;display:block;width:100%;height:100dvh;height:100dvh;overflow:hidden} #mapWrap{position:absolute;inset:0;min-height:0;height:100%;width:100%} #mapToolbar{position:absolute;top:12px;left:12px;display:flex;align-items:center;gap:8px;z-index:8;max-width:calc(100% - 120px);pointer-events:none} #mapToolbar button{pointer-events:auto;white-space:nowrap;background:#fff;box-shadow:0 2px 10px #263c461c;font-weight:600} #count{background:#fffffff0;padding:7px 9px;border:1px solid #dce3e6;border-radius:7px;font-size:12px;white-space:nowrap} aside#settings{position:absolute;top:60px;left:12px;bottom:12px;width:min(340px,calc(100% - 24px));max-height:none;overflow:auto;border:1px solid #dce3e6;border-radius:12px;box-shadow:0 5px 24px #263c4629;z-index:12;background:#fff;padding:14px;overscroll-behavior:contain} .panelHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.done{width:100%;background:#176e70;color:#fff;font-weight:600;border:0;position:sticky;bottom:0;padding:12px}.done:hover{background:#125c5e} #legend{max-height:none;overflow:visible;grid-template-columns:1fr 1fr} #legend label{font-size:12px;white-space:normal} #mapLegend{position:absolute;right:12px;bottom:12px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px 10px;max-width:calc(100% - 120px);background:#fffffff0;border:1px solid #dce3e6;border-radius:8px;padding:7px 9px;font-size:11px;pointer-events:none;z-index:6} #mapLegend span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap} #mapLegend .sw{width:10px;height:10px;flex:none} #mapLegend .inactive{opacity:.3} #selectedStation{position:absolute;left:12px;top:55px;display:flex;align-items:center;gap:9px;z-index:7;background:#fff;border:1px solid #dce3e6;border-radius:8px;padding:5px 7px 5px 10px;font-size:13px;box-shadow:0 2px 8px #263c4618} #selectedStation button{padding:3px 8px} #hud{top:12px;right:12px} #hud .group{padding:4px;gap:4px} #hud button{padding:7px 10px} #scaleBox{bottom:12px;left:12px;padding:6px 8px} @media(max-width:600px){#count{font-size:10px;padding:6px} #mapToolbar{gap:4px;max-width:calc(100% - 96px)} #mapToolbar button{font-size:12px;padding:9px 7px} #hud button{padding:6px 8px} #mapLegend{max-width:calc(100% - 98px);font-size:10px;gap:4px 7px;padding:5px 6px} #scaleBox{font-size:10px} aside#settings{top:55px} }
+
+/* Mobile-first canvas: viewport-sized, never split into rows. */
+html,body{width:100%;height:100%;margin:0;overflow:hidden} main{position:fixed;inset:0;width:100%;height:100%;display:block;overflow:hidden} #mapWrap{position:absolute;inset:0;width:100%;height:100%;min-height:0} #c{position:absolute;inset:0;width:100%;height:100%;display:block} aside#settings{max-height:none} #mapLegend{max-width:calc(100% - 90px)}
+@media(max-width:600px){#count{display:none} #mapToolbar{left:8px;top:8px} #hud{right:8px;top:8px} #mapLegend{right:8px;bottom:8px;max-width:calc(100% - 82px);font-size:10px} #scaleBox{left:8px;bottom:8px} #selectedStation{left:8px;top:51px} aside#settings{top:52px;left:8px;right:8px;bottom:auto;width:auto;max-height:calc(100% - 64px);padding:12px} #legend label{font-size:13px;min-height:28px} .panelHead{margin-bottom:8px}}
 </style>
 </head>
 <body>
 <main>
   <aside id="settings" hidden aria-label="地図設定">
-    <div class="panelHead"><b>地図設定</b><button id="closeSettings" aria-label="設定を閉じる">閉じる ×</button></div>
+    <div class="panelHead"><b>地図設定 <small>v4</small></b><button id="closeSettings" aria-label="設定を閉じる">閉じる ×</button></div>
     <section>
       <input type="search" id="search" placeholder="駅名・路線名を検索（例：浦和, 東西線）" aria-label="駅検索">
       <div id="results" class="results"></div>
@@ -132,7 +136,17 @@ function fit(indices=null){
   const w=Math.max(10,maxX-minX), h=Math.max(10,maxY-minY), pad=Math.min(36,width/5,height/5);
   k=fitK=Math.min((width-pad*2)/w,(height-pad*2)/h); tx=pad-minX*k + (width - (w*k + pad*2))/2; ty=pad-minY*k + (height - (h*k + pad*2))/2; draw();
 }
-function resize(){ const r=C.getBoundingClientRect(); let ow=width,oh=height; width=r.width; height=r.height; dpr=Math.min(2,devicePixelRatio||1); C.width=Math.round(width*dpr); C.height=Math.round(height*dpr); if(!fitDone){fitDone=true; fit();} else {tx+=(width-ow)/2; ty+=(height-oh)/2; fitK=Math.min((width-48)/D.w,(height-48)/D.h); draw();} }
+function initialView(){
+  fit();
+  if(width<=600 && height>width){
+    const region=S.filter(s=>s[TIME_INDEX]!=null && s[TIME_INDEX]<=60);
+    const top=Math.min(...region.map(s=>s[9][1])), bottom=Math.max(...region.map(s=>s[9][3]));
+    const target=S.find(s=>s[1]==='大手町'&&s[2]==='東京都');
+    k=Math.max(fitK,(height-64)/(bottom-top));
+    tx=width/2-target[7]*k; ty=height/2-target[8]*k;draw();
+  }
+}
+function resize(){ const r=C.getBoundingClientRect(); let ow=width,oh=height; width=r.width; height=r.height; dpr=Math.min(2,devicePixelRatio||1); C.width=Math.round(width*dpr); C.height=Math.round(height*dpr); if(!fitDone){fitDone=true; initialView();} else {tx+=(width-ow)/2; ty+=(height-oh)/2; fitK=Math.min((width-48)/D.w,(height-48)/D.h); draw();} }
 new ResizeObserver(resize).observe(C);
 function draw(){ if(frame) return; frame=requestAnimationFrame(render); }
 function render(){
@@ -177,7 +191,7 @@ function select(i){sel=i; $('selectedStation').hidden=i<0; if(i>=0){const a=S[i]
 $('clearSelection').onclick=()=>select(-1);
 $('search').addEventListener('input',()=>{ let q=$('search').value.trim().normalize('NFKC').toLowerCase(); if(!q){ $('results').innerHTML=''; return; } let out=S.map((s,i)=>[s,i]).filter(([s,i])=>visibleByFilter(i) && [s[1],s[1]+'駅',s[4],s[3]].some(v=>String(v).normalize('NFKC').toLowerCase().includes(q))).sort((a,b)=> Number((b[0][1]===q||b[0][1]+'駅'===q)) - Number((a[0][1]===q||a[0][1]+'駅'===q)) || (a[0][TIME_INDEX]??999)-(b[0][TIME_INDEX]??999)); $('results').innerHTML=out.slice(0,40).map(([s,i])=>`<button class="result" data-i="${i}"><b>${esc(s[1])}駅</b><small>${esc(s[2]||'対象地域外')} ${esc(s[3])} / ${esc(s[4])}</small><small>大手町まで ${esc(timeText(s))}</small></button>`).join('') + (out.length?'':'<p class="muted">該当駅なし</p>'); $('results').querySelectorAll('button').forEach(b=>b.onclick=()=>{ focus(+b.dataset.i); $('search').value=S[+b.dataset.i][1]; $('results').innerHTML=''; toggleSettings(false); }); });
 for(let id of ['areas','rails','points','labels','neighbors']) $(id).onchange=draw;
-$('plus').onclick=()=>zoom(1.6); $('minus').onclick=()=>zoom(1/1.6); $('reset').onclick=()=>fit(); $('all').onclick=()=>{setBins(BIN_LABELS.map((_,i)=>i));fit();toggleSettings(false);}; $('fit60').onclick=()=>{setBins([0,1,2,3,4,5]);fit();toggleSettings(false);};
+$('plus').onclick=()=>zoom(1.6); $('minus').onclick=()=>zoom(1/1.6); $('reset').onclick=()=>{initialView();toggleSettings(false);}; $('all').onclick=()=>{setBins(BIN_LABELS.map((_,i)=>i));fit();toggleSettings(false);}; $('fit60').onclick=()=>{setBins([0,1,2,3,4,5]);initialView();toggleSettings(false);};
 $('tokyo').onclick=()=>{ k=fitK*7; tx=width/2-585*k; ty=height/2-410*k; draw();toggleSettings(false); }; $('saitama').onclick=()=>{ k=fitK*5; tx=width/2-520*k; ty=height/2-300*k; draw();toggleSettings(false); };
 C.addEventListener('wheel',e=>{ e.preventDefault(); zoom(Math.exp(-e.deltaY*.0018),e.offsetX,e.offsetY); },{passive:false}); C.addEventListener('dblclick',e=>zoom(1.8,e.offsetX,e.offsetY)); let pointers=new Map(),pinch=null;
 C.addEventListener('pointerdown',e=>{ C.setPointerCapture(e.pointerId); pointers.set(e.pointerId,[e.offsetX,e.offsetY]); if(pointers.size===2){ let [a,b]=[...pointers.values()]; pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),x:(a[0]+b[0])/2,y:(a[1]+b[1])/2}; drag=null; } else drag={x:e.offsetX,y:e.offsetY,sx:e.offsetX,sy:e.offsetY,moved:false}; $('tip').style.display='none'; });
